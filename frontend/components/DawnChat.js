@@ -181,7 +181,7 @@ export default function DawnChat() {
               </article>
             ))}
           </div>
-
+          <footer className="border-t border-white/10 px-4 py-4">
             <div className="mb-3 rounded-2xl border px-3 py-2 text-xs" style={{ borderColor: "var(--border)", background: "var(--bg-soft)", color: "var(--text-soft)" }}>
               Dawn can draft complaints, explain trust movements, recommend safer units, and summarize corridor risk.
             </div>
