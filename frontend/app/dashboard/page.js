@@ -883,8 +883,13 @@ export default function DashboardPage() {
   }, [filters]);
 
   useEffect(() => {
-    setRole(getStoredRole());
-  }, []);
+    const activeRole = getStoredRole();
+    if (!activeRole) {
+      router.push("/login");
+    } else {
+      setRole(activeRole);
+    }
+  }, [router]);
 
   useEffect(() => {
     let active = true;
