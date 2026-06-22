@@ -1,0 +1,397 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Corridor {
+  id           Int           @id @default(autoincrement())
+  name         String
+  cityCode     Int           @default(0)
+  students     Student[]
+  units        Unit[]
+  institutions Institution[]
+}
+
+model User {
+  id        Int       @id @default(autoincrement())
+  name      String
+  email     String    @unique
+  password  String
+  role      String
+  createdAt DateTime  @default(now())
+  isVerified Boolean @default(false)
+  kycStatus String @default("none")
+  authType String @default("email")
+  agreementStatus String @default("none")
+  flagged         Boolean @default(false)
+  flagReason      String?
+  updatedAt       DateTime @default(now()) @updatedAt
+  student   Student?
+  landlord  Landlord?
+  uploadedMedia UnitMedia[]
+  kyc       KYC?
+  guardian  Guardian?
+}
+
+model Student {
+  id         Int        @id @default(autoincrement())
+  name       String
+  intake     String
+  userId     Int?       @unique
+  institutionId Int?
+  corridor   Corridor   @relation(fields: [corridorId], references: [id])
+  corridorId Int
+  user       User?      @relation(fields: [userId], references: [id])
+  institution Institution? @relation(fields: [institutionId], references: [id])
+  complaints Complaint[]
+  vdpEntries VDPEntry[]
+  occupancies Occupancy[]
+  occupants  Occupant[]
+  shortlists Shortlist[]
+  payments   Payment[]
+}
+
+model Landlord {
+  id     Int    @id @default(autoincrement())
+  userId Int    @unique
+  user   User   @relation(fields: [userId], references: [id])
+  units  Unit[]
+  payments Payment[]
+  complianceDocuments ComplianceDocument[]
+}
+
+enum ComplianceDocType {
+  TRADE_LICENSE
+  FIRE_NOC
+  BUILDING_SAFETY
+  POLICE_VERIFICATION
+  OTHER
+}
+
+model ComplianceDocument {
+  id              Int               @id @default(autoincrement())
+  landlordId      Int
+  type            ComplianceDocType
+  documentUrl     String
+  documentId      String?
+  expiryDate      DateTime?
+  status          String            @default("pending")
+  rejectionReason String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  landlord        Landlord          @relation(fields: [landlordId], references: [id])
+
+  @@unique([landlordId, type])
+  @@index([landlordId, status])
+}
+
+model Unit {
+  id                          Int        @id @default(autoincrement())
+  status                      UnitStatus @default(draft)
+  trustScore                  Float      @default(75)
+  rent                        Int        @default(0)
+  distanceKm                  Float      @default(0)
+  institutionProximityKm      Float      @default(0)
+  ac                          Boolean    @default(false)
+  occupancyType               String     @default("unknown")
+  bedAvailable                Boolean    @default(true)
+  waterAvailable              Boolean    @default(true)
+  toiletsAvailable            Int        @default(1)
+  ventilationGood             Boolean    @default(true)
+  capacity                    Int        @default(1)
+  structuralApproved          Boolean    @default(false)
+  operationalBaselineApproved Boolean    @default(false)
+  auditRequired               Boolean    @default(false)
+  falseDeclarationCount       Int        @default(0)
+  requiresGuardian            Boolean    @default(false)
+  landlordId                  Int?
+  corridor                    Corridor   @relation(fields: [corridorId], references: [id])
+  landlord                    Landlord?  @relation(fields: [landlordId], references: [id])
+  corridorId                  Int
+  complaints                  Complaint[]
+  occupancies                 Occupancy[]
+  occupants                   Occupant[]
+  shortlists                  Shortlist[]
+  structuralChecklist         StructuralChecklist?
+  operationalChecklist        OperationalChecklist?
+  media                       UnitMedia[]
+  auditLogs                   AuditLog[]
+  payments                    Payment[]
+  stayLogs                    StayLog[]
+}
+
+enum UnitStatus {
+  draft
+  submitted
+  admin_review
+  approved
+  suspended
+  rejected
+  archived
+}
+
+model Complaint {
+  id          Int       @id @default(autoincrement())
+  severity    Int
+  message     String?
+  resolved    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  resolvedAt  DateTime?
+  slaDeadline DateTime?
+  incidentType String?
+  incidentFlag Boolean   @default(false)
+  unit        Unit      @relation(fields: [unitId], references: [id])
+  unitId      Int
+  occupantRecordId Int?
+  occupant    Occupant? @relation(fields: [occupantRecordId], references: [id])
+  student     Student   @relation(fields: [studentId], references: [id])
+  studentId   Int
+}
+
+model VDPEntry {
+  id         Int     @id @default(autoincrement())
+  studentId  Int
+  corridorId Int
+  intake     String
+  verified   Boolean @default(true)
+  status     String  @default("verified")
+  joinedAt   DateTime @default(now())
+
+  student Student @relation(fields: [studentId], references: [id])
+}
+
+model Shortlist {
+  id        Int      @id @default(autoincrement())
+  studentId Int
+  unitId    Int
+  createdAt DateTime @default(now())
+  student   Student  @relation(fields: [studentId], references: [id])
+  unit      Unit     @relation(fields: [unitId], references: [id])
+}
+
+model Institution {
+  id         Int       @id @default(autoincrement())
+  name       String
+  corridorId Int
+  corridor   Corridor  @relation(fields: [corridorId], references: [id])
+  students   Student[]
+}
+
+model Occupancy {
+  id        Int      @id @default(autoincrement())
+  unitId    Int
+  studentId Int
+  startDate DateTime @default(now())
+  endDate   DateTime?
+  createdAt DateTime @default(now())
+  unit      Unit     @relation(fields: [unitId], references: [id])
+  student   Student  @relation(fields: [studentId], references: [id])
+  stayLogs  StayLog[]
+}
+
+model Occupant {
+  id            Int      @id @default(autoincrement())
+  publicId      String   @unique
+  cityCode      Int
+  corridorCode  Int
+  hostelCode    Int
+  roomNumber    Int
+  occupantIndex Int
+  studentId     Int
+  unitId        Int
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  student       Student  @relation(fields: [studentId], references: [id])
+  unit          Unit     @relation(fields: [unitId], references: [id])
+  complaints    Complaint[]
+  parents       Parent[]
+
+  @@unique([unitId, roomNumber, occupantIndex, active])
+  @@index([studentId, active])
+  @@index([unitId, active])
+  @@index([unitId, roomNumber, active])
+}
+
+model Parent {
+  id          Int      @id @default(autoincrement())
+  occupantId  Int
+  childIds    Int[]    @default([])
+  name        String   @default("")
+  email       String   @unique
+  phoneNumber String
+  password    String
+  createdAt   DateTime @default(now())
+  occupant    Occupant @relation(fields: [occupantId], references: [id])
+}
+
+model StructuralChecklist {
+  id                 Int      @id @default(autoincrement())
+  unitId             Int      @unique
+  fireExit           Boolean  @default(false)
+  wiringSafe         Boolean  @default(false)
+  plumbingSafe       Boolean  @default(false)
+  occupancyCompliant Boolean  @default(false)
+  approved           Boolean  @default(false)
+  unit               Unit     @relation(fields: [unitId], references: [id])
+}
+
+model OperationalChecklist {
+  id                Int      @id @default(autoincrement())
+  unitId            Int      @unique
+  bedAvailable      Boolean  @default(false)
+  waterAvailable    Boolean  @default(false)
+  toiletsAvailable  Boolean  @default(false)
+  ventilationGood   Boolean  @default(false)
+  selfDeclaration   String?
+  approved          Boolean  @default(false)
+  unit              Unit     @relation(fields: [unitId], references: [id])
+}
+
+model UnitMedia {
+  id        Int      @id @default(autoincrement())
+  unitId    Int
+  type      MediaType
+  storageKey String
+  publicUrl String
+  fileName  String
+  mimeType  String
+  sizeInBytes Int
+  uploadedById Int
+  locked    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  unit      Unit     @relation(fields: [unitId], references: [id])
+  uploadedBy User    @relation(fields: [uploadedById], references: [id])
+}
+
+enum MediaType {
+  photo
+  document
+  walkthrough360
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  unitId    Int
+  triggerType String @default("manual")
+  reason    String
+  correctiveAction String?
+  correctiveDeadline DateTime?
+  verificationNotes String?
+  createdAt DateTime @default(now())
+  resolved  Boolean  @default(false)
+  resolvedAt DateTime?
+  unit      Unit     @relation(fields: [unitId], references: [id])
+}
+
+model KYC {
+  id Int @id @default(autoincrement())
+  userId Int @unique
+  type String
+  documentNumber String
+  status String @default("pending")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model Agreement {
+  id Int @id @default(autoincrement())
+  tenantId Int
+  landlordId Int
+  unitId Int
+  status String @default("pending")
+  signedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Guardian {
+  id Int @id @default(autoincrement())
+  userId Int @unique
+  name String
+  relation String
+  idProof String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  VERIFIED
+}
+
+model Payment {
+  id          Int           @id @default(autoincrement())
+  unitId      Int
+  tenantId    Int
+  landlordId  Int
+  amount      Int
+  month       String        // YYYY-MM
+  status      PaymentStatus @default(PENDING)
+  paidBy      String?       // "student" | "parent"
+  proofUrl    String?
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  
+  unit        Unit          @relation(fields: [unitId], references: [id])
+  tenant      Student       @relation(fields: [tenantId], references: [id])
+  landlord    Landlord      @relation(fields: [landlordId], references: [id])
+  audits      PaymentAudit[]
+
+  @@unique([tenantId, unitId, month])
+  @@index([unitId, month, deletedAt])
+  @@index([tenantId, month, deletedAt])
+  @@index([unitId, status, deletedAt])
+}
+
+model PaymentAudit {
+  id             Int       @id @default(autoincrement())
+  paymentId      Int
+  requestId      String?
+  action         String
+  previousData   Json?
+  newData        Json?
+  adminId        Int?
+  reason         String?
+  createdAt      DateTime  @default(now())
+  
+  payment        Payment   @relation(fields: [paymentId], references: [id])
+  
+  @@index([paymentId])
+  @@index([requestId])
+}
+
+enum StayStatus {
+  ACTIVE
+  COMPLETED
+}
+
+model StayLog {
+  id                 Int        @id @default(autoincrement())
+  occupantId         Int
+  unitId             Int
+  guestNameRaw       String
+  guestNameNormalized String
+  guestPhone         String?
+  startDate          DateTime
+  endDate            DateTime
+  status             StayStatus @default(ACTIVE)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  occupancy          Occupancy  @relation(fields: [occupantId], references: [id])
+  unit               Unit       @relation(fields: [unitId], references: [id])
+
+  @@index([unitId, status])
+  @@index([occupantId, status])
+}
